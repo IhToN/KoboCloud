@@ -52,6 +52,10 @@ then
   fi
 fi
 
+#back up the reading progress before the sync as well: the sync can take long,
+#and is interrupted when the device goes to sleep or is plugged in
+$KC_HOME/progressBackup.sh
+
 #list file in lib dir before sync
 lib_list_before=`ls -lnR --full-time "$Lib" | grep -v -e ".*\.log$" -e "^total [0-9]\+"`
 echo "Current Library list"
@@ -156,7 +160,8 @@ else
   fi
 fi
 
-#back up the reading progress (does nothing unless PROGRESS_BACKUP is set)
+#restore the reading progress of the books that were just downloaded, and back it up
+#(does nothing unless PROGRESS_BACKUP is set)
 $KC_HOME/progressBackup.sh
 
 rm "$Logs/index" >/dev/null 2>&1
