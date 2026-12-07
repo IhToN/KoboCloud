@@ -134,7 +134,7 @@ PROGRESS_BACKUP=local:/mnt/onboard/progress-backup
 PROGRESS_USER=myname
 ```
 
-- `PROGRESS_BACKUP` selects where the backups go. `local:<directory>` stores them in a directory on the device.
+- `PROGRESS_BACKUP` selects where the backups go: `local:<directory>` stores them in a directory on the device, `gdrive` stores them in Google Drive (see below).
 - `PROGRESS_USER` (optional) is the name of the folder the backups are stored in, so that several devices can share the same destination. It defaults to the serial number of the device.
 - `PROGRESS_KEEP` (optional) is the number of backups to keep. It defaults to 10.
 
@@ -144,6 +144,24 @@ How it works:
 - A `.sdr` directory that is missing on the device is restored from the last backup, as long as its book is on the device. Existing progress is never overwritten.
 - The progress of a book that was removed stays in the backups, and is restored if the book comes back.
 - On a new or reset device, the last backup of the user is fetched and restored.
+
+#### Storing the backups in Google Drive
+
+The backups go to the folder `KoboCloud-progress/<user>` of a Google account. KoboCloud can only access the files it created itself.
+
+Once, in the [Google Cloud console](https://console.cloud.google.com/):
+
+- Create a project and enable the Google Drive API.
+- Configure the OAuth consent screen. Choose the audience "Internal" if the account belongs to a Google Workspace organization. With "External", publish the app, otherwise the authorization expires after 7 days.
+- Create an OAuth client ID of type "TVs and Limited Input devices", and note its client ID and client secret.
+
+For each device, on a computer:
+
+- Run `./gdrive_authorize.sh <client id> <client secret>` and follow the instructions.
+- Copy the resulting `gdrive_token` file to the `.add/kobocloud` directory of the device, next to kobocloudrc.
+- Set `PROGRESS_BACKUP=gdrive` in the kobocloudrc file, and a different `PROGRESS_USER` on each device if they use the same account.
+
+The `gdrive_token` file gives access to the backups: keep it private.
 
 ## Usage
 

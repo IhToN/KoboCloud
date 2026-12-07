@@ -23,8 +23,9 @@ case "$command" in
         cp "$dir/$4" "$5"
         ;;
     list)
-        [ -d "$dir" ] && ls "$dir"
-        exit 0
+        # an empty list when there is no backup yet, an error when the directory cannot exist
+        mkdir -p "$dir" 2>/dev/null || exit 1
+        ls "$dir"
         ;;
     delete)
         rm -f "$dir/$4"

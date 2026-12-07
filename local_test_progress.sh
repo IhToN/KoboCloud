@@ -1,9 +1,17 @@
 #!/bin/bash
-# Tests the reading progress backup with the "local" backend. No network needed.
+# Tests the reading progress backup.
+#   ./local_test_progress.sh           uses the "local" backend, no network needed
+#   ./local_test_progress.sh gdrive    uses Google Drive (needs /tmp/KoboCloud/gdrive_token,
+#                                      see gdrive_authorize.sh)
 
 . src/usr/local/kobocloud/config_pc.sh
 
 Remote=/tmp/KoboCloud/progress-remote
+Spec=${1:-local:$Remote}
+Backend=src/usr/local/kobocloud/progressBackend_${Spec%%:*}.sh
+Target=`echo "$Spec" | sed -n 's/^[^:]*://p'`
+Alice=kobocloud-test-alice
+Bob=kobocloud-test-bob
 State=$Logs/progress
 Sidecar="$Lib/series/book.sdr"
 
@@ -13,7 +21,14 @@ fail() {
 }
 
 backups() {
-    ls "$Remote/KoboCloud-progress/$1" 2>/dev/null | grep -c '^progress-.*\.tar\.gz$'
+    $Backend "$Target" "$1" list | grep -c '^progress-.*\.tar\.gz$'
+}
+
+# remove what an earlier run left on the remote
+clean() {
+    $Backend "$Target" "$1" list | while read name; do
+        $Backend "$Target" "$1" delete "$name"
+    done
 }
 
 sync() {
@@ -22,7 +37,7 @@ sync() {
 }
 
 setConfig() {
-    printf 'PROGRESS_BACKUP=local:%s\nPROGRESS_USER=%s\nPROGRESS_KEEP=%s\n' "$Remote" "$1" "$2" > $UserConfig
+    printf 'PROGRESS_BACKUP=%s\nPROGRESS_USER=%s\nPROGRESS_KEEP=%s\n' "$Spec" "$1" "$2" > $UserConfig
 }
 
 rm -rf "$Lib" "$Remote" "$State" "$KoreaderDir"
@@ -30,33 +45,37 @@ mkdir -p "$Sidecar" "$KoreaderDir/hashdocsettings/ab/abcdef.sdr"
 touch "$Lib/series/book.epub"
 echo "page 10" > "$Sidecar/metadata.epub.lua"
 echo "page 5" > "$KoreaderDir/hashdocsettings/ab/abcdef.sdr/metadata.epub.lua"
-setConfig alice 3
+mkdir -p "$Logs"
+$Backend "$Target" $Alice list > /dev/null || fail "the backend does not work"
+clean $Alice
+clean $Bob
+setConfig $Alice 3
 
 echo "Backup is created"
 sync
-[ "`backups alice`" = 1 ] || fail "expected 1 backup, got `backups alice`"
+[ "`backups $Alice`" = 1 ] || fail "expected 1 backup, got `backups $Alice`"
 
 echo "Unchanged progress is not backed up again"
 sync
-[ "`backups alice`" = 1 ] || fail "expected 1 backup, got `backups alice`"
+[ "`backups $Alice`" = 1 ] || fail "expected 1 backup, got `backups $Alice`"
 
 echo "Changed progress is backed up"
 echo "page 20" > "$Sidecar/metadata.epub.lua"
 sync
-[ "`backups alice`" = 2 ] || fail "expected 2 backups, got `backups alice`"
+[ "`backups $Alice`" = 2 ] || fail "expected 2 backups, got `backups $Alice`"
 
 echo "Missing progress is restored"
 rm -rf "$Sidecar" "$KoreaderDir/hashdocsettings"
 sync
 [ "`cat "$Sidecar/metadata.epub.lua" 2>/dev/null`" = "page 20" ] || fail "library sidecar not restored"
 [ -f "$KoreaderDir/hashdocsettings/ab/abcdef.sdr/metadata.epub.lua" ] || fail "KOReader sidecar not restored"
-[ "`backups alice`" = 2 ] || fail "restore created a new backup"
+[ "`backups $Alice`" = 2 ] || fail "restore created a new backup"
 
 echo "Existing progress is not overwritten"
 echo "page 30" > "$Sidecar/metadata.epub.lua"
 sync
 [ "`cat "$Sidecar/metadata.epub.lua"`" = "page 30" ] || fail "sidecar was overwritten"
-[ "`backups alice`" = 3 ] || fail "expected 3 backups, got `backups alice`"
+[ "`backups $Alice`" = 3 ] || fail "expected 3 backups, got `backups $Alice`"
 
 echo "Progress of a book that is gone is not restored"
 rm -rf "$Sidecar" "$Lib/series/book.epub"
@@ -67,7 +86,7 @@ echo "Progress returns when the book comes back"
 touch "$Lib/series/book.epub"
 sync
 [ "`cat "$Sidecar/metadata.epub.lua" 2>/dev/null`" = "page 30" ] || fail "sidecar not restored with its book"
-[ "`backups alice`" = 3 ] || fail "expected 3 backups, got `backups alice`"
+[ "`backups $Alice`" = 3 ] || fail "expected 3 backups, got `backups $Alice`"
 
 echo "Progress is restored on a reset device"
 rm -rf "$Sidecar"
@@ -80,16 +99,26 @@ for page in 40 50 60; do
     echo "page $page" > "$Sidecar/metadata.epub.lua"
     sync
 done
-[ "`backups alice`" = 3 ] || fail "expected 3 backups, got `backups alice`"
+[ "`backups $Alice`" = 3 ] || fail "expected 3 backups, got `backups $Alice`"
 
 echo "Each user has its own backups"
-setConfig bob 3
+setConfig $Bob 3
 rm -rf "$State"
 echo "page 99" > "$Sidecar/metadata.epub.lua"
 sync
-[ "`backups bob`" = 1 ] || fail "expected 1 backup for bob, got `backups bob`"
-[ "`backups alice`" = 3 ] || fail "the backups of alice changed"
+[ "`backups $Bob`" = 1 ] || fail "expected 1 backup for bob, got `backups $Bob`"
+[ "`backups $Alice`" = 3 ] || fail "the backups of alice changed"
 [ "`cat "$Sidecar/metadata.epub.lua"`" = "page 99" ] || fail "progress of bob was overwritten"
 
+echo "Nothing is backed up on a reset device when the remote cannot be reached"
+rm -rf "$State"
+printf 'PROGRESS_BACKUP=local:/dev/null/unreachable\nPROGRESS_USER=%s\n' $Alice > $UserConfig
+echo "page 100" > "$Sidecar/metadata.epub.lua"
+sync
+grep -q "cannot be reached" "$Logs/get.log" || fail "a backup was attempted without the remote"
+[ ! -f "$State/last.md5" ] || fail "a backup was recorded without the remote"
+
+clean $Alice
+clean $Bob
 echo "All progress backup tests passed"
 exit 0

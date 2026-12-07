@@ -115,14 +115,23 @@ stageSignature() {
 ### 1. restore the sidecars that are missing, from the last backup
 
 if [ ! -f "$lastArchive" ]; then
-    # nothing known locally (new or reset device): look for a backup on the remote
-    latest=`store list | grep '^progress-.*\.tar\.gz$' | sort | tail -n 1`
+    # nothing known locally (new or reset device): look for a backup on the remote.
+    # Without an answer nothing is backed up, as the new backup would not
+    # contain the progress that is only in the remote ones.
+    if ! store list > "$Work/remote.list"; then
+        echo "Progress backup: the remote cannot be reached, will retry on the next sync"
+        rm -rf "$Work"
+        exit 1
+    fi
+    latest=`grep '^progress-.*\.tar\.gz$' "$Work/remote.list" | sort | tail -n 1`
     if [ -n "$latest" ]; then
         echo "Progress backup: fetching $latest"
         if store get "$latest" "$Work/fetched.tar.gz" && [ -s "$Work/fetched.tar.gz" ]; then
             mv "$Work/fetched.tar.gz" "$lastArchive"
         else
-            echo "Progress backup: could not fetch $latest"
+            echo "Progress backup: could not fetch $latest, will retry on the next sync"
+            rm -rf "$Work"
+            exit 1
         fi
     fi
 fi
