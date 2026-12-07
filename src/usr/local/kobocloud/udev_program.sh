@@ -10,6 +10,11 @@ fi
 #load config
 . $(dirname $0)/config.sh
 
+# without the user storage the work dirs would be created on the system partition
+if [ "$PLATFORM" = "Kobo" ] && ! grep -q ' /mnt/onboard ' /proc/mounts; then
+    exit 0
+fi
+
 #create work dirs
 [ ! -e "$Logs" ] && mkdir -p "$Logs" >/dev/null 2>&1
 [ ! -e "$Lib" ] && mkdir -p "$Lib" >/dev/null 2>&1

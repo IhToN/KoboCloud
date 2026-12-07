@@ -6,6 +6,18 @@ TEST=$1
 #load config
 . $(dirname $0)/config.sh
 export UserConfig
+
+if [ "$PLATFORM" = "Kobo" ]; then
+    # never write to the system partition: stop when the user storage is not
+    # mounted, or when the system partition is almost full
+    grep -q ' /mnt/onboard ' /proc/mounts || exit 0
+    rootFree=`df -k / | tail -n 1 | awk '{print $(NF-2)}'`
+    case "$rootFree" in ''|*[!0-9]*) rootFree=0 ;; esac
+    if [ "$rootFree" -lt 2048 ]; then
+        echo "`$Dt` error! the system partition is almost full (${rootFree} KB free), nothing was synced"
+        exit 1
+    fi
+fi
 #check if Kobocloud contains the line "UNINSTALL"
 if grep -q '^UNINSTALL$' $UserConfig; then
     echo "Uninstalling KoboCloud!"
