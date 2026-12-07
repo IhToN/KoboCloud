@@ -123,6 +123,28 @@ To avoid losing data, nothing is deleted when:
 - the file is inside a `.sdr` directory: this is where KOReader keeps the reading progress, bookmarks and settings of each book.
 
 
+### Reading progress backup (KOReader)
+
+KOReader keeps the reading progress, bookmarks and settings of each book in a `.sdr` directory. KoboCloud can back these up on each sync and restore the ones that go missing.
+
+Add these lines to the kobocloudrc file:
+
+```
+PROGRESS_BACKUP=local:/mnt/onboard/progress-backup
+PROGRESS_USER=myname
+```
+
+- `PROGRESS_BACKUP` selects where the backups go. `local:<directory>` stores them in a directory on the device.
+- `PROGRESS_USER` (optional) is the name of the folder the backups are stored in, so that several devices can share the same destination. It defaults to the serial number of the device.
+- `PROGRESS_KEEP` (optional) is the number of backups to keep. It defaults to 10.
+
+How it works:
+
+- A backup is made only when the progress changed since the last one.
+- A `.sdr` directory that is missing on the device is restored from the last backup, as long as its book is on the device. Existing progress is never overwritten.
+- The progress of a book that was removed stays in the backups, and is restored if the book comes back.
+- On a new or reset device, the last backup of the user is fetched and restored.
+
 ## Usage
 
 The new files will be downloaded when the kobo connects to the Internet for a sync. Sometimes few minutes is needed after the sync process for the device to recognize and import new downloaded content.

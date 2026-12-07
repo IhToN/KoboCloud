@@ -6,3 +6,5 @@ UserConfig=/tmp/KoboCloud/kobocloudrc
 Dt="date +%Y-%m-%d_%H:%M:%S"
 CURL=/usr/bin/curl
 PLATFORM=PC
+KoreaderDir=/tmp/KoboCloud/koreader
+DeviceId=`hostname`

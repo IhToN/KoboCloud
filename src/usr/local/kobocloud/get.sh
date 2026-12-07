@@ -66,6 +66,8 @@ while read url || [ -n "$url" ]; do
 	  echo "Will match remote"
   elif echo "$url" | grep -q "^NO_CURL_VERBOSE$"; then
 	  echo "Will have no verbose for curl"
+  elif echo "$url" | grep -q "^PROGRESS_[A-Z]*="; then
+	  echo "Progress backup setting"
   else
     echo "Getting $url"
     if echo $url | grep -q '^https*://www.dropbox.com'; then # dropbox link?
@@ -153,6 +155,9 @@ else
       /usr/bin/qndb -t 3000 -s pfmDoneProcessing -m pfmRescanBooksFull
   fi
 fi
+
+#back up the reading progress (does nothing unless PROGRESS_BACKUP is set)
+$KC_HOME/progressBackup.sh
 
 rm "$Logs/index" >/dev/null 2>&1
 echo "`$Dt` done"
